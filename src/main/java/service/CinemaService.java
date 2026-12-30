@@ -289,6 +289,17 @@ public final class CinemaService {
         db.call("RegisterCustomerAccount",name,username,phone,email,hash(password));
     }
 
+    public List<Row> customerPurchases(User user) throws Exception {
+        return run("CustomerPurchases",user.id());
+    }
+
+    public record PurchaseDetails(Row invoice, List<Row> services) {}
+
+    public PurchaseDetails customerPurchase(User user, int invoiceId) throws Exception {
+        List<List<Row>> result=db.call("CustomerPurchases",user.id(),invoiceId);
+        return new PurchaseDetails(result.get(0).get(0),result.get(1));
+    }
+
     public Row customerAccount(User user) throws Exception {
         return run("CustomerAccount",user.id()).get(0);
     }
