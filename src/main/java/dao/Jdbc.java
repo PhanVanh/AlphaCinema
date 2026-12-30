@@ -13,7 +13,7 @@ import java.util.*;
 public final class Jdbc {
     // Tên khóa ứng dụng dùng chung cho các giao dịch cần thực hiện lần lượt, như bán vé và hủy hóa đơn.
     public static final String WRITE_LOCK = "CineDesk-operations-v1";
-    private static final int BUSINESS_VERSION = 18;
+    private static final int BUSINESS_VERSION = 19;
     private final DBConnection connection;
 
     public Jdbc(DBConnection connection) { this.connection = connection; }
