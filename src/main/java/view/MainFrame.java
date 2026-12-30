@@ -52,7 +52,10 @@ final class MainFrame {
             addNav(side,"Khách hàng thân thiết",() -> new LoyaltyPage(this).show());
         }
         if (user.admin()) addNav(side,"Quản lý nhân viên",() -> new EmployeePage(this).show());
-        if (user.customer()) addNav(side,"Tài khoản",() -> new CustomerPage(this).show());
+        if (user.customer()) {
+            addNav(side,"Lịch sử mua hàng",() -> new PurchaseHistoryPage(this).show());
+            addNav(side,"Tài khoản",() -> new CustomerPage(this).show());
+        }
         else addNav(side,"Tính năng khác",this::settings);
         side.add(Box.createVerticalGlue());
         side.add(Box.createVerticalStrut(6));
