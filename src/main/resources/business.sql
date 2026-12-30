@@ -1478,6 +1478,51 @@ BEGIN
 END;
 GO
 
+-- Lịch sử mua hàng tra theo tài khoản đã thanh toán, gồm cả hóa đơn đã hủy.
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.cd_order')
+               AND name=N'cd_order_account_history')
+    CREATE INDEX cd_order_account_history ON dbo.cd_order(account_id,paid_at DESC,id DESC);
+GO
+
+CREATE OR ALTER PROCEDURE dbo.cd_api_CustomerPurchases @actor int, @order int=NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF NOT EXISTS (SELECT 1 FROM dbo.cd_account
+                   WHERE id=@actor AND deleted_at IS NULL AND admin=0 AND staff=0)
+        THROW 50011,N'Chỉ tài khoản khách đang hoạt động được xem lịch sử mua hàng.',1;
+
+    IF @order IS NULL
+    BEGIN
+        SELECT o.id,m.title,o.paid_at,s.starts_at,o.total,o.cancelled_at
+        FROM dbo.cd_order o JOIN dbo.cd_show s ON s.id=o.show_id JOIN dbo.cd_movie m ON m.id=s.movie_id
+        WHERE o.account_id=@actor
+        ORDER BY o.paid_at DESC,o.id DESC;
+        RETURN;
+    END;
+
+    -- Kiểm tra chủ sở hữu trong cả hai tập kết quả, kể cả khi gọi trực tiếp với mã hóa đơn.
+    SELECT o.id,o.title,o.paid_at,s.starts_at,s.room_id,o.cancelled_at,
+           sale.discount_code,o.ticket_total,o.food_total,o.discount_amount,o.points_spent,
+           COALESCE(l.earned,0) AS points_earned,o.total,
+           CASE WHEN o.cancelled_at IS NULL THEN seats.codes END AS seats
+    FROM dbo.cd_order sale JOIN dbo.vw_TongHopHoaDon o ON o.id=sale.id
+    JOIN dbo.cd_show s ON s.id=sale.show_id
+    LEFT JOIN dbo.cd_loyalty_order l ON l.order_id=sale.id
+    OUTER APPLY (
+        SELECT STRING_AGG(seat_code,', ') WITHIN GROUP (ORDER BY seat_code) AS codes
+        FROM dbo.cd_ticket WHERE order_id=sale.id AND show_id=sale.show_id
+    ) seats
+    WHERE sale.account_id=@actor AND sale.id=@order;
+    IF @@ROWCOUNT<>1 THROW 50012,N'Không tìm thấy hóa đơn trong lịch sử mua hàng của bạn.',1;
+
+    SELECT p.name,p.quantity,p.price,CONVERT(bigint,p.quantity)*p.price AS line_total
+    FROM dbo.cd_order_product p JOIN dbo.cd_order o ON o.id=p.order_id
+    WHERE p.order_id=@order AND o.account_id=@actor
+    ORDER BY p.name,p.product_id;
+END;
+GO
+
 -- Tổng hợp vé, dịch vụ và các khoản tiền trên cùng phạm vi. Chỉ hóa đơn còn hiệu lực được tính tiền.
 CREATE OR ALTER PROCEDURE dbo.cd_api_Revenue
     @actor int, @mode varchar(8)='ALL', @movie int=NULL, @anchor date=NULL
@@ -1924,7 +1969,7 @@ CREATE OR ALTER PROCEDURE dbo.cd_api_BusinessVersion
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT 18 AS version;
+    SELECT 19 AS version;
 END;
 GO
 
